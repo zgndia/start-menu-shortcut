@@ -1,50 +1,77 @@
-# Start Menu Shortcut
+![Built with C#](https://img.shields.io/badge/built_with-C%23-239120) ![Platform: Windows](https://img.shields.io/badge/platform-Windows-0078D6)
 
-Lightweight, self-contained Windows utility (`StartMenuShortcut.exe`) that adds two right-click context menu entries to `.exe` files:
+# start-menu-shortcut
 
-- **Create Start Menu shortcut (Current User)** — creates `<ExeName>.lnk` in `%APPDATA%\Microsoft\Windows\Start Menu\Programs`
-- **Create Start Menu shortcut (All Users)** — shows the Windows UAC shield icon, elevates via UAC on demand, and creates `<ExeName>.lnk` in `%ProgramData%\Microsoft\Windows\Start Menu\Programs`
+> Windows right-click entries to create Start Menu shortcuts for .exe files.
 
-Each shortcut sets `TargetPath`, `WorkingDirectory`, `IconLocation` (index `0` from the target `.exe`), and `Description` (from the file's `FileDescription` version info, falling back to the filename).
+Start Menu Shortcut compiles into a single self-contained executable (`StartMenuShortcut.exe`) that adds Current User and All Users context menu actions to `.exe` files under your Windows account without admin rights. Each created `.lnk` shortcut sets its target path, working directory, executable icon, and version description automatically.
 
-## Windows 11 Context Menu Note
+## Features
 
-These entries are registered under `HKCU\Software\Classes\exefile\shell` (no admin rights required to install). On Windows 11:
-- If you use the **classic context menu** (when enabled), both options appear immediately when you right-click any `.exe` file.
-- If you use the **default modern Windows 11 menu**, right-click the `.exe` and select **Show more options** (or hold `Shift` while right-clicking).
+- **Current User and All Users entries:** Adds **Create Start Menu shortcut (Current User)** and **Create Start Menu shortcut (All Users)** to the File Explorer right-click menu for `.exe` files.
+- **On-demand UAC elevation:** Installs under `HKCU` without admin rights and elevates via UAC (`HasLUAShield`) only when creating an All Users shortcut.
+- **Complete `.lnk` metadata:** Uses `IShellLinkW` to set `TargetPath`, `WorkingDirectory`, `IconLocation` (index `0`), and `Description` (from `FileDescription`, falling back to the filename, truncated to 259 characters).
+- **Overwrite protection:** Prompts before replacing an existing shortcut, or exits with code `2` in `--quiet` mode unless `--force` is passed.
+- **Clean install and removal:** Copies itself to `%LOCALAPPDATA%\Programs\StartMenuShortcut` on install and removes both registry entries and the install folder on uninstall.
 
-## Install & Uninstall
+### Prerequisites
 
-- **Double-click** `StartMenuShortcut.exe` to interactively install (or uninstall if already installed).
-- **Install from CLI:**
-  ```powershell
-  .\StartMenuShortcut.exe --install
-  ```
-  This copies the executable to `%LOCALAPPDATA%\Programs\StartMenuShortcut\StartMenuShortcut.exe` and registers both context menu entries for your user account.
-- **Uninstall from CLI:**
-  ```powershell
-  .\StartMenuShortcut.exe --uninstall
-  ```
-  Removes both registry entries and deletes `%LOCALAPPDATA%\Programs\StartMenuShortcut`.
+- Windows with the built-in 64-bit .NET Framework 4.x C# compiler (`C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe`)
+- PowerShell to run `build.ps1` and `test.ps1`
 
-## Build & Test
-
-Requires only the built-in .NET Framework 4.x C# compiler (`C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe`).
+### Installation
 
 ```powershell
-.\build.ps1   # Compile StartMenuShortcut.exe
-.\test.ps1    # Build and run end-to-end verification tests
+git clone https://github.com/zgndia/start-menu-shortcut.git
+cd start-menu-shortcut
+.\build.ps1
+.\StartMenuShortcut.exe --install
 ```
 
-## CLI Reference
+You can also double-click `StartMenuShortcut.exe` to toggle install or uninstall interactively, or run `.\test.ps1` to build and execute the end-to-end verification suite.
 
-| Command | Description |
+### Usage
+
+Right-click any `.exe` file in File Explorer and choose **Create Start Menu shortcut (Current User)** or **Create Start Menu shortcut (All Users)**.
+
+> [!NOTE]
+> Entries register under `HKCU\Software\Classes\exefile\shell` so installation needs no admin rights. On Windows 11 with the default context menu, select **Show more options** (or hold <kbd>Shift</kbd> while right-clicking) to see them.
+
+You can also invoke the tool directly from the command line:
+
+```powershell
+.\StartMenuShortcut.exe --user "C:\Tools\app.exe"
+.\StartMenuShortcut.exe --all-users "C:\Tools\app.exe" --force --quiet
+.\StartMenuShortcut.exe --uninstall
+```
+
+| Command | Effect |
 | --- | --- |
-| `StartMenuShortcut.exe` | Toggle install/uninstall via prompt |
-| `StartMenuShortcut.exe --install [--quiet]` | Install exe and register `.exe` context menu entries |
-| `StartMenuShortcut.exe --uninstall [--quiet]` | Unregister context menu entries and remove installed folder |
-| `StartMenuShortcut.exe --user <exePath> [--force] [--quiet]` | Create shortcut in Current User Start Menu |
-| `StartMenuShortcut.exe --all-users <exePath> [--force] [--quiet]` | Create shortcut in All Users Start Menu (elevates via UAC if needed) |
-| `--out-dir <dir>` | Override destination directory (for testing / custom folders) |
+| `StartMenuShortcut.exe` | Prompt to install or uninstall interactively |
+| `StartMenuShortcut.exe --install [--quiet]` | Copy executable and register `.exe` context menu entries |
+| `StartMenuShortcut.exe --uninstall [--quiet]` | Remove context menu entries and delete the install folder |
+| `StartMenuShortcut.exe --user <exePath> [--out-dir <dir>] [--force] [--quiet]` | Create a shortcut in the Current User Start Menu (or `<dir>`) |
+| `StartMenuShortcut.exe --all-users <exePath> [--out-dir <dir>] [--force] [--quiet]` | Create a shortcut in the All Users Start Menu (elevates via UAC unless `--out-dir` is set) |
 
-When `--quiet` is used and the destination `.lnk` already exists without `--force`, the tool exits with code `2`.
+Exit codes: `0` on success (or a canceled overwrite/UAC prompt), `1` on invalid arguments or missing/non-`.exe` targets, and `2` when the target `.lnk` already exists under `--quiet` without `--force`.
+
+## Files and network
+
+| What | Where |
+| --- | --- |
+| Installed binary | `%LOCALAPPDATA%\Programs\StartMenuShortcut\StartMenuShortcut.exe` |
+| Context menu registry keys | `HKCU\Software\Classes\exefile\shell\StartMenuShortcut.CurrentUser` and `HKCU\Software\Classes\exefile\shell\StartMenuShortcut.AllUsers` |
+| Current User shortcuts | `%APPDATA%\Microsoft\Windows\Start Menu\Programs\<Name>.lnk` |
+| All Users shortcuts | `%ProgramData%\Microsoft\Windows\Start Menu\Programs\<Name>.lnk` |
+
+Start Menu Shortcut makes no outbound network calls and collects no telemetry. All operations stay local to the Windows filesystem and `HKCU` registry.
+
+## Tech Stack
+
+- **C# (.NET Framework 4.x)** compiled with built-in `csc.exe`
+- **WinForms & Win32/COM interop** (`System.Windows.Forms`, `IShellLinkW`, `IPersistFile`, `shell32.dll`, `user32.dll`)
+- **PowerShell** (`build.ps1`, `test.ps1`)
+
+---
+
+Built by **zgndia**
