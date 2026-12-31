@@ -11,12 +11,21 @@ using System.Text;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
+[assembly: AssemblyTitle("Start Menu Shortcut")]
+[assembly: AssemblyDescription("Windows right-click context menu tool to create Start Menu shortcuts for .exe files.")]
+[assembly: AssemblyProduct("Start Menu Shortcut")]
+[assembly: AssemblyCompany("zgndia")]
+[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyFileVersion("1.0.0.0")]
+
 namespace StartMenuShortcut
 {
     internal static class Program
     {
         private const string AppTitle = "Start Menu Shortcut";
+        private const string AppVersion = "1.0.0";
         private const string ShellKeyPath = @"Software\Classes\exefile\shell";
+        private const string UninstallKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\StartMenuShortcut";
         private const string CurrentUserVerbKey = "StartMenuShortcut.CurrentUser";
         private const string AllUsersVerbKey = "StartMenuShortcut.AllUsers";
         private const string CurrentUserLabel = "Create Start Menu shortcut (Current User)";
@@ -256,6 +265,24 @@ namespace StartMenuShortcut
                 }
             }
 
+            using (RegistryKey uninstallKey = Registry.CurrentUser.CreateSubKey(UninstallKeyPath))
+            {
+                if (uninstallKey == null)
+                {
+                    throw new InvalidOperationException("Failed to create registry key: HKCU\\" + UninstallKeyPath);
+                }
+                uninstallKey.SetValue("DisplayName", AppTitle, RegistryValueKind.String);
+                uninstallKey.SetValue("DisplayVersion", AppVersion, RegistryValueKind.String);
+                uninstallKey.SetValue("Publisher", "zgndia", RegistryValueKind.String);
+                uninstallKey.SetValue("InstallLocation", installDir, RegistryValueKind.String);
+                uninstallKey.SetValue("DisplayIcon", targetExePath, RegistryValueKind.String);
+                uninstallKey.SetValue("UninstallString", string.Format("\"{0}\" --uninstall", targetExePath), RegistryValueKind.String);
+                uninstallKey.SetValue("QuietUninstallString", string.Format("\"{0}\" --uninstall --quiet", targetExePath), RegistryValueKind.String);
+                uninstallKey.SetValue("URLInfoAbout", "https://github.com/zgndia/start-menu-shortcut", RegistryValueKind.String);
+                uninstallKey.SetValue("NoModify", 1, RegistryValueKind.DWord);
+                uninstallKey.SetValue("NoRepair", 1, RegistryValueKind.DWord);
+            }
+
             NotifyShellAssocChanged();
 
             if (!quiet)
@@ -285,6 +312,8 @@ namespace StartMenuShortcut
                 }
             }
 
+            Registry.CurrentUser.DeleteSubKeyTree(UninstallKeyPath, false);
+
             NotifyShellAssocChanged();
 
             string installDir = Path.GetFullPath(GetInstallDir());
@@ -292,22 +321,9 @@ namespace StartMenuShortcut
             string installDirWithSep = installDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
             bool runningFromInstallDir = currentExePath.StartsWith(installDirWithSep, StringComparison.OrdinalIgnoreCase);
 
-            if (Directory.Exists(installDir))
+            if (Directory.Exists(installDir) && !runningFromInstallDir)
             {
-                if (runningFromInstallDir)
-                {
-                    ProcessStartInfo psi = new ProcessStartInfo();
-                    psi.FileName = "cmd.exe";
-                    psi.Arguments = string.Format("/c ping 127.0.0.1 -n 2 >nul & rmdir /s /q \"{0}\"", installDir);
-                    psi.CreateNoWindow = true;
-                    psi.UseShellExecute = false;
-                    psi.WindowStyle = ProcessWindowStyle.Hidden;
-                    Process.Start(psi);
-                }
-                else
-                {
-                    Directory.Delete(installDir, true);
-                }
+                Directory.Delete(installDir, true);
             }
 
             if (!quiet)
@@ -317,6 +333,17 @@ namespace StartMenuShortcut
                     AppTitle,
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Information);
+            }
+
+            if (Directory.Exists(installDir) && runningFromInstallDir)
+            {
+                ProcessStartInfo psi = new ProcessStartInfo();
+                psi.FileName = "cmd.exe";
+                psi.Arguments = string.Format("/c ping 127.0.0.1 -n 2 >nul & rmdir /s /q \"{0}\"", installDir);
+                psi.CreateNoWindow = true;
+                psi.UseShellExecute = false;
+                psi.WindowStyle = ProcessWindowStyle.Hidden;
+                Process.Start(psi);
             }
 
             return 0;

@@ -75,29 +75,37 @@ try {
     $installedExe = Join-Path $installDir 'StartMenuShortcut.exe'
     $userKey = 'HKCU:\Software\Classes\exefile\shell\StartMenuShortcut.CurrentUser'
     $allUsersKey = 'HKCU:\Software\Classes\exefile\shell\StartMenuShortcut.AllUsers'
+    $uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\StartMenuShortcut'
 
     $proc = Start-Process -FilePath $exe -ArgumentList @('--install', '--quiet') -Wait -PassThru
     Assert-True ($proc.ExitCode -eq 0) "Install failed with exit code $($proc.ExitCode)"
     Assert-True (Test-Path $installedExe) "Installed exe missing at $installedExe"
     Assert-True (Test-Path $userKey) "Registry key missing: $userKey"
     Assert-True (Test-Path $allUsersKey) "Registry key missing: $allUsersKey"
+    Assert-True (Test-Path $uninstallKey) "Uninstall registry key missing: $uninstallKey"
 
     $userLabel = (Get-ItemProperty -Path $userKey).'(default)'
     $userCmd = (Get-ItemProperty -Path "$userKey\command").'(default)'
     $allLabel = (Get-ItemProperty -Path $allUsersKey).'(default)'
     $allProps = Get-ItemProperty -Path $allUsersKey
     $allCmd = (Get-ItemProperty -Path "$allUsersKey\command").'(default)'
+    $uninstallProps = Get-ItemProperty -Path $uninstallKey
 
     Assert-True ($userLabel -eq 'Create Start Menu shortcut (Current User)') "Unexpected user label: $userLabel"
     Assert-True ($userCmd -eq "`"$installedExe`" --user `"%1`"") "Unexpected user command: $userCmd"
     Assert-True ($allLabel -eq 'Create Start Menu shortcut (All Users)') "Unexpected all-users label: $allLabel"
     Assert-True ($null -ne $allProps.PSObject.Properties['HasLUAShield']) 'Missing HasLUAShield property on all-users key'
     Assert-True ($allCmd -eq "`"$installedExe`" --all-users `"%1`"") "Unexpected all-users command: $allCmd"
+    Assert-True ($uninstallProps.DisplayName -eq 'Start Menu Shortcut') "Unexpected DisplayName: $($uninstallProps.DisplayName)"
+    Assert-True ($uninstallProps.DisplayVersion -eq '1.0.0') "Unexpected DisplayVersion: $($uninstallProps.DisplayVersion)"
+    Assert-True ($uninstallProps.UninstallString -eq "`"$installedExe`" --uninstall") "Unexpected UninstallString: $($uninstallProps.UninstallString)"
+    Assert-True ($uninstallProps.QuietUninstallString -eq "`"$installedExe`" --uninstall --quiet") "Unexpected QuietUninstallString: $($uninstallProps.QuietUninstallString)"
 
     $proc = Start-Process -FilePath $exe -ArgumentList @('--uninstall', '--quiet') -Wait -PassThru
     Assert-True ($proc.ExitCode -eq 0) "Uninstall failed with exit code $($proc.ExitCode)"
     Assert-True (-not (Test-Path $userKey)) "User registry key was not removed: $userKey"
     Assert-True (-not (Test-Path $allUsersKey)) "All-users registry key was not removed: $allUsersKey"
+    Assert-True (-not (Test-Path $uninstallKey)) "Uninstall registry key was not removed: $uninstallKey"
     Assert-True (-not (Test-Path $installDir)) "Install directory was not removed: $installDir"
 
     Write-Host 'ALL TESTS PASSED'

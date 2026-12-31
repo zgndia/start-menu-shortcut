@@ -1,4 +1,4 @@
-![Built with C#](https://img.shields.io/badge/built_with-C%23-239120) ![Platform: Windows](https://img.shields.io/badge/platform-Windows-0078D6)
+[![Install latest release](https://img.shields.io/badge/install_latest-GitHub_Releases-5c8dff)](https://github.com/zgndia/start-menu-shortcut/releases/latest) ![Built with C#](https://img.shields.io/badge/built_with-C%23-239120) ![Platform: Windows](https://img.shields.io/badge/platform-Windows-0078D6)
 
 # start-menu-shortcut
 
@@ -12,7 +12,7 @@ Start Menu Shortcut compiles into a single self-contained executable (`StartMenu
 - **On-demand UAC elevation:** Installs under `HKCU` without admin rights and elevates via UAC (`HasLUAShield`) only when creating an All Users shortcut.
 - **Complete `.lnk` metadata:** Uses `IShellLinkW` to set `TargetPath`, `WorkingDirectory`, `IconLocation` (index `0`), and `Description` (from `FileDescription`, falling back to the filename, truncated to 259 characters).
 - **Overwrite protection:** Prompts before replacing an existing shortcut, or exits with code `2` in `--quiet` mode unless `--force` is passed.
-- **Clean install and removal:** Copies itself to `%LOCALAPPDATA%\Programs\StartMenuShortcut` on install and removes both registry entries and the install folder on uninstall.
+- **Clean install and removal:** Copies itself to `%LOCALAPPDATA%\Programs\StartMenuShortcut`, registers in **Windows Settings > Apps > Installed apps**, and removes all registry entries and files on uninstall.
 
 ### Prerequisites
 
@@ -21,6 +21,10 @@ Start Menu Shortcut compiles into a single self-contained executable (`StartMenu
 
 ### Installation
 
+Download `StartMenuShortcut-v1.0.0.exe` (or the latest installer `.exe`) from [GitHub Releases](https://github.com/zgndia/start-menu-shortcut/releases/latest) and double-click it to install. No admin rights are required; double-click again or use **Windows Settings > Apps > Installed apps** to uninstall.
+
+Or build from source:
+
 ```powershell
 git clone https://github.com/zgndia/start-menu-shortcut.git
 cd start-menu-shortcut
@@ -28,7 +32,7 @@ cd start-menu-shortcut
 .\StartMenuShortcut.exe --install
 ```
 
-You can also double-click `StartMenuShortcut.exe` to toggle install or uninstall interactively, or run `.\test.ps1` to build and execute the end-to-end verification suite.
+Run `.\test.ps1` to build and execute the end-to-end verification suite.
 
 ### Usage
 
@@ -61,6 +65,7 @@ Exit codes: `0` on success (or a canceled overwrite/UAC prompt), `1` on invalid 
 | --- | --- |
 | Installed binary | `%LOCALAPPDATA%\Programs\StartMenuShortcut\StartMenuShortcut.exe` |
 | Context menu registry keys | `HKCU\Software\Classes\exefile\shell\StartMenuShortcut.CurrentUser` and `HKCU\Software\Classes\exefile\shell\StartMenuShortcut.AllUsers` |
+| Uninstall registry key | `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\StartMenuShortcut` |
 | Current User shortcuts | `%APPDATA%\Microsoft\Windows\Start Menu\Programs\<Name>.lnk` |
 | All Users shortcuts | `%ProgramData%\Microsoft\Windows\Start Menu\Programs\<Name>.lnk` |
 
