@@ -1,4 +1,4 @@
-[![Install latest release](https://img.shields.io/badge/install_latest-GitHub_Releases-5c8dff)](https://github.com/zgndia/start-menu-shortcut/releases/latest) ![Built with C#](https://img.shields.io/badge/built_with-C%23-239120) ![Platform: Windows](https://img.shields.io/badge/platform-Windows-0078D6)
+[![Install latest release](https://img.shields.io/badge/install_latest-GitHub_Releases-5c8dff)](https://github.com/zgndia/start-menu-shortcut/releases/latest) [![CI](https://github.com/zgndia/start-menu-shortcut/actions/workflows/ci.yml/badge.svg)](https://github.com/zgndia/start-menu-shortcut/actions/workflows/ci.yml) ![Built with C#](https://img.shields.io/badge/built_with-C%23-239120) ![Platform: Windows](https://img.shields.io/badge/platform-Windows-0078D6) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 # start-menu-shortcut
 
@@ -17,7 +17,8 @@ Start Menu Shortcut compiles into a single self-contained executable (`StartMenu
 ### Prerequisites
 
 - Windows with the built-in 64-bit .NET Framework 4.x C# compiler (`C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe`)
-- PowerShell to run `build.ps1` and `test.ps1`
+- PowerShell to run `build.ps1`, `lint.ps1`, and `test.ps1`
+- Optional: `PSScriptAnalyzer` (`Install-Module PSScriptAnalyzer -Scope CurrentUser`) for local PowerShell linting
 
 ### Installation
 
@@ -32,7 +33,7 @@ cd start-menu-shortcut
 .\StartMenuShortcut.exe --install
 ```
 
-Run `.\test.ps1` to build and execute the end-to-end verification suite.
+Run `.\lint.ps1` for static checks (strict C# warning gate, version alignment, PowerShell AST/PSScriptAnalyzer, and hygiene) and `.\test.ps1` to build and execute the unit, integration, and install/uninstall E2E verification suites.
 
 ### Usage
 
@@ -75,7 +76,16 @@ Start Menu Shortcut makes no outbound network calls and collects no telemetry. A
 
 - **C# (.NET Framework 4.x)** compiled with built-in `csc.exe`
 - **WinForms & Win32/COM interop** (`System.Windows.Forms`, `IShellLinkW`, `IPersistFile`, `shell32.dll`, `user32.dll`)
-- **PowerShell** (`build.ps1`, `test.ps1`)
+- **PowerShell** (`build.ps1`, `lint.ps1`, `test.ps1`)
+- **Automated Tests & CI** (`tests/` unit, integration, and E2E suites; GitHub Actions)
+
+## Contributing
+
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for local setup and coding rules, [AGENTS.md](AGENTS.md) for repository invariants, [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) for community expectations, [SECURITY.md](SECURITY.md) for private vulnerability reporting, and [CHANGELOG.md](CHANGELOG.md) for release history.
+
+## License
+
+Released under the [MIT License](LICENSE).
 
 ---
 
