@@ -23,7 +23,7 @@ jobs:
         shell: powershell
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install PSScriptAnalyzer
         run: |
@@ -39,11 +39,18 @@ jobs:
       - name: Validate GitHub YAML files
         run: |
           $ErrorActionPreference = 'Stop'
-          python -c "import yaml" 2>$null
-          if ($LASTEXITCODE -ne 0) {
+          $prevEap = $ErrorActionPreference
+          $ErrorActionPreference = 'Continue'
+          python -c "import yaml" *> $null
+          $hasYaml = ($LASTEXITCODE -eq 0)
+          $ErrorActionPreference = $prevEap
+          if (-not $hasYaml) {
             python -m pip install --quiet pyyaml
+            if ($LASTEXITCODE -ne 0) {
+              throw 'Failed to install pyyaml.'
+            }
           }
-          python -c "import glob, sys, yaml; files = sorted(glob.glob('.github/**/*.yml', recursive=True) + glob.glob('.github/**/*.yaml', recursive=True)); assert files, 'No YAML files found'; [yaml.safe_load(open(f, encoding='utf-8')) for f in files]; print(f'Validated {len(files)} YAML file(s)')"
+          python -c "import glob, yaml; files = sorted(glob.glob('.github/**/*.yml', recursive=True) + glob.glob('.github/**/*.yaml', recursive=True)); assert files, 'No YAML files found'; [yaml.safe_load(open(f, encoding='utf-8')) for f in files]; print(f'Validated {len(files)} YAML file(s)')"
           if ($LASTEXITCODE -ne 0) {
             throw 'YAML validation failed.'
           }
@@ -56,7 +63,7 @@ jobs:
         shell: powershell
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Run unit tests
         run: .\tests\run-unit-tests.ps1
@@ -69,7 +76,7 @@ jobs:
         shell: powershell
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Build executable
         run: .\build.ps1
@@ -100,7 +107,7 @@ jobs:
         shell: powershell
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Build executable
         run: .\build.ps1

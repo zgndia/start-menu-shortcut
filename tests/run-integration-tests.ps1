@@ -63,6 +63,50 @@ function Get-PeSubsystem {
     return [BitConverter]::ToUInt16($bytes, $peOffset + 4 + 20 + 68)
 }
 
+function Get-LongPath {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Path
+    )
+    if (-not ('StartMenuShortcutTestNative.PathUtil' -as [type])) {
+        Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+
+namespace StartMenuShortcutTestNative
+{
+    public static class PathUtil
+    {
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern uint GetLongPathName(string lpszShortPath, StringBuilder lpszLongPath, uint cchBuffer);
+
+        public static string GetLongPath(string path)
+        {
+            StringBuilder sb = new StringBuilder(1024);
+            uint len = GetLongPathName(path, sb, (uint)sb.Capacity);
+            if (len == 0)
+            {
+                return path;
+            }
+            if (len > sb.Capacity)
+            {
+                sb = new StringBuilder((int)len + 1);
+                len = GetLongPathName(path, sb, (uint)sb.Capacity);
+                if (len == 0)
+                {
+                    return path;
+                }
+            }
+            return sb.ToString();
+        }
+    }
+}
+'@
+    }
+    return [StartMenuShortcutTestNative.PathUtil]::GetLongPath($Path)
+}
+
 $repoRoot = Split-Path -Path $PSScriptRoot -Parent
 if ([string]::IsNullOrWhiteSpace($ExePath)) {
     $ExePath = Join-Path $repoRoot 'StartMenuShortcut.exe'
@@ -81,6 +125,7 @@ Assert-True ($subsystem -eq 2) "Expected PE Windows GUI subsystem (2), got $subs
 
 $tempRoot = Join-Path $env:TEMP ('StartMenuShortcutInt_' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $tempRoot -Force | Out-Null
+$tempRoot = Get-LongPath -Path $tempRoot
 
 try {
     $ws = New-Object -ComObject WScript.Shell
