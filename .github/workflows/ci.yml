@@ -1,0 +1,109 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint & Static Checks
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install PSScriptAnalyzer
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not (Get-Module -ListAvailable -Name PSScriptAnalyzer)) {
+            Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+            Install-Module -Name PSScriptAnalyzer -Force -Scope CurrentUser
+          }
+
+      - name: Run lint checks
+        run: .\lint.ps1 -RequireScriptAnalyzer
+
+      - name: Validate GitHub YAML files
+        run: |
+          $ErrorActionPreference = 'Stop'
+          python -c "import yaml" 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            python -m pip install --quiet pyyaml
+          }
+          python -c "import glob, sys, yaml; files = sorted(glob.glob('.github/**/*.yml', recursive=True) + glob.glob('.github/**/*.yaml', recursive=True)); assert files, 'No YAML files found'; [yaml.safe_load(open(f, encoding='utf-8')) for f in files]; print(f'Validated {len(files)} YAML file(s)')"
+          if ($LASTEXITCODE -ne 0) {
+            throw 'YAML validation failed.'
+          }
+
+  unit-tests:
+    name: Unit Tests
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Run unit tests
+        run: .\tests\run-unit-tests.ps1
+
+  integration-tests:
+    name: Integration Tests
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Build executable
+        run: .\build.ps1
+
+      - name: Run integration tests
+        run: .\tests\run-integration-tests.ps1
+
+      - name: Generate SHA-256 checksum
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $hash = (Get-FileHash -Algorithm SHA256 -Path .\StartMenuShortcut.exe).Hash.ToLowerInvariant()
+          "$hash  StartMenuShortcut.exe" | Set-Content -Path .\SHA256SUMS.txt -Encoding ascii
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: StartMenuShortcut-windows
+          path: |
+            StartMenuShortcut.exe
+            SHA256SUMS.txt
+          retention-days: 7
+
+  e2e-install-tests:
+    name: E2E Install/Uninstall Tests
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Build executable
+        run: .\build.ps1
+
+      - name: Run E2E install/uninstall tests
+        run: .\tests\run-e2e-install-tests.ps1

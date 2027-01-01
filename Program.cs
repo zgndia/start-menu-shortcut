@@ -35,15 +35,15 @@ namespace StartMenuShortcut
         private const uint SHCNE_ASSOCCHANGED = 0x08000000;
         private const uint SHCNF_IDLIST = 0x0000;
         private const int ERROR_CANCELLED = 1223;
-        private const int MaxDescriptionLength = 259;
+        internal const int MaxDescriptionLength = 259;
 
-        private static string GetInstallDir()
+        internal static string GetInstallDir()
         {
             string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             return Path.Combine(localAppData, "Programs", InstallFolderName);
         }
 
-        private static string GetInstallExePath()
+        internal static string GetInstallExePath()
         {
             return Path.Combine(GetInstallDir(), InstallExeName);
         }
@@ -150,7 +150,7 @@ namespace StartMenuShortcut
             }
         }
 
-        private static bool HasArg(string[] args, string flag)
+        internal static bool HasArg(string[] args, string flag)
         {
             if (args == null)
             {
@@ -481,7 +481,7 @@ namespace StartMenuShortcut
             return 0;
         }
 
-        private static string GetDescription(string exePath, string fallback)
+        internal static string GetDescription(string exePath, string fallback)
         {
             string desc = null;
             try
@@ -514,7 +514,7 @@ namespace StartMenuShortcut
             return desc;
         }
 
-        private static string SanitizeFileName(string name)
+        internal static string SanitizeFileName(string name)
         {
             if (string.IsNullOrEmpty(name))
             {
@@ -543,7 +543,7 @@ namespace StartMenuShortcut
             return sb.ToString().Trim();
         }
 
-        private static void CreateShellLink(string lnkPath, string targetPath, string workingDir, string iconPath, int iconIndex, string description)
+        internal static void CreateShellLink(string lnkPath, string targetPath, string workingDir, string iconPath, int iconIndex, string description)
         {
             IShellLinkW link = (IShellLinkW)new ShellLink();
             try
@@ -562,7 +562,7 @@ namespace StartMenuShortcut
             }
         }
 
-        private static string QuoteArg(string arg)
+        internal static string QuoteArg(string arg)
         {
             if (arg == null)
             {
@@ -609,7 +609,7 @@ namespace StartMenuShortcut
             return sb.ToString();
         }
 
-        private static bool IsAdministrator()
+        internal static bool IsAdministrator()
         {
             using (WindowsIdentity identity = WindowsIdentity.GetCurrent())
             {

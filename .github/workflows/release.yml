@@ -1,0 +1,110 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag (for example v1.0.1)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build & Draft Release
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: powershell
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Resolve and validate release tag
+        id: meta
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = if ('${{ github.event_name }}' -eq 'workflow_dispatch') { '${{ inputs.tag }}' } else { '${{ github.ref_name }}' }
+          if ($tag -notmatch '^v(\d+\.\d+\.\d+)$') {
+            throw "Release tag must match vX.Y.Z, got: $tag"
+          }
+          $tagVer = $Matches[1]
+          $programText = [System.IO.File]::ReadAllText('Program.cs')
+          $appMatch = [regex]::Match($programText, 'const\s+string\s+AppVersion\s*=\s*"(\d+\.\d+\.\d+)"')
+          if (-not $appMatch.Success -or $appMatch.Groups[1].Value -ne $tagVer) {
+            throw "Tag version ($tagVer) does not match AppVersion in Program.cs."
+          }
+          "tag=$tag" | Add-Content -Path $env:GITHUB_OUTPUT
+          "asset=StartMenuShortcut-$tag.exe" | Add-Content -Path $env:GITHUB_OUTPUT
+
+      - name: Install PSScriptAnalyzer
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if (-not (Get-Module -ListAvailable -Name PSScriptAnalyzer)) {
+            Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+            Install-Module -Name PSScriptAnalyzer -Force -Scope CurrentUser
+          }
+
+      - name: Run lint checks
+        run: .\lint.ps1 -RequireScriptAnalyzer
+
+      - name: Run full test suite
+        run: .\test.ps1
+
+      - name: Package release assets
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $asset = '${{ steps.meta.outputs.asset }}'
+          Copy-Item -Path .\StartMenuShortcut.exe -Destination ".\$asset" -Force
+          $hash = (Get-FileHash -Algorithm SHA256 -Path ".\$asset").Hash.ToLowerInvariant()
+          "$hash  $asset" | Set-Content -Path .\SHA256SUMS.txt -Encoding ascii
+
+      - name: Prepare draft release notes
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = '${{ steps.meta.outputs.tag }}'
+          $asset = '${{ steps.meta.outputs.asset }}'
+          $repo = '${{ github.repository }}'
+          $notes = @"
+          <!-- Replace this scaffold with final structured release notes before publishing. -->
+          Release ``$tag`` of ``Start Menu Shortcut``, a self-contained single-file ``.exe`` installer and CLI utility that adds Current User and All Users Start Menu shortcut entries to the ``.exe`` right-click context menu.
+
+          ### Highlights
+          - **TBD:** Summarize key user-facing changes.
+
+          ### Fixes
+          - **TBD:** Summarize bugfixes and maintenance updates.
+
+          ### Install
+          Download ``$asset`` below and double-click it to install (no admin rights required). Double-click again or use **Windows Settings > Apps > Installed apps** to uninstall.
+
+          On Windows 11 with the default context menu, select **Show more options** (or hold ``Shift`` while right-clicking) to see both entries.
+
+          The executable is **unsigned** (Windows SmartScreen may prompt before running). Verify the download against ``SHA256SUMS.txt``:
+
+          ````powershell
+          Get-FileHash -Algorithm SHA256 .\$asset
+          ````
+
+          **Full Changelog**: https://github.com/$repo/commits/$tag
+
+          *Built by [zgndia](https://github.com/zgndia) · Self-contained C# (.NET Framework 4.x) Windows utility.*
+          "@
+          $notes | Set-Content -Path .\release-notes.md -Encoding utf8
+
+      - name: Create draft GitHub release
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $tag = '${{ steps.meta.outputs.tag }}'
+          $asset = '${{ steps.meta.outputs.asset }}'
+          gh release create $tag ".\$asset" .\SHA256SUMS.txt --draft --title $tag --notes-file .\release-notes.md
+          if ($LASTEXITCODE -ne 0) {
+            throw "gh release create failed with exit code $LASTEXITCODE"
+          }
