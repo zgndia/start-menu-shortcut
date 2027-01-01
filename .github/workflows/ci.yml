@@ -23,7 +23,7 @@ jobs:
         shell: powershell
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install PSScriptAnalyzer
         run: |
@@ -63,7 +63,7 @@ jobs:
         shell: powershell
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Run unit tests
         run: .\tests\run-unit-tests.ps1
@@ -76,7 +76,7 @@ jobs:
         shell: powershell
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Build executable
         run: .\build.ps1
@@ -107,7 +107,7 @@ jobs:
         shell: powershell
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Build executable
         run: .\build.ps1
