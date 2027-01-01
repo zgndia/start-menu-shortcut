@@ -2,3 +2,6 @@
 *.pdb
 bin/
 obj/
+.vs/
+TestResults/
+SHA256SUMS.txt
